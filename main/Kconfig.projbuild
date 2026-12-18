@@ -1,0 +1,100 @@
+menu "ESP32-S3 CC-Tool Configuration"
+
+    config CC_PIN_DC
+        int "Пин DC (Debug Clock, по умолчанию GPIO4)"
+        range 1 47
+        default 4
+        help
+            GPIO платы ESP32-S3-SuperMini, подключённый к линии DC (P2_2 на CC2530/CC2531, пин 3 на 10-pin TI Header).
+            Используйте только безопасные пины (по умолчанию GPIO4). Запрещены: 0, 3, 19-20, 26-32, 43-46, 48.
+
+    config CC_PIN_DD
+        int "Пин DD (Debug Data, по умолчанию GPIO5)"
+        range 1 47
+        default 5
+        help
+            GPIO платы ESP32-S3-SuperMini, подключённый к линии DD (P2_1 на CC2530/CC2531, пин 4 на 10-pin TI Header).
+            Используйте только безопасные пины (по умолчанию GPIO5). Запрещены: 0, 3, 19-20, 26-32, 43-46, 48.
+
+    config CC_PIN_RESET
+        int "Пин RESET_N (активный LOW, по умолчанию GPIO6)"
+        range 1 47
+        default 6
+        help
+            GPIO платы ESP32-S3-SuperMini, подключённый к линии RESET_N целевого чипа (пин 7 на 10-pin TI Header).
+            Используйте только безопасные пины (по умолчанию GPIO6). Запрещены: 0, 3, 19-20, 26-32, 43-46, 48.
+
+    config CC_DEBUG_HALF_CYCLE_US
+        int "Длительность полупериода такта DC (мкс)"
+        range 1 10
+        default 1
+        help
+            Задержка полупериода для bit-banging шины CC Debug (esp_rom_delay_us).
+            1 мкс соответствует ~350-500 кГц (с большим запасом к минимумам SWRA124: t1/t2 >= 35 нс, f <= 12 МГц).
+            Увеличьте до 2-3 мкс при длинных проводах.
+
+    config CC_RESET_PULSE_MS
+        int "Длительность импульса RESET_N и паузы стабилизации (мс)"
+        range 1 50
+        default 2
+        help
+            Удерживает RESET_N в LOW и выдерживает паузу после отпускания с учётом типовой RC-цепи
+            2.7 кОм + 1 нФ (согласно SWRU197H рекомендуется 2 мс).
+
+    config CC_STATUS_LED_ENABLE
+        bool "Включить статусный RGB-светодиод WS2812"
+        default y
+        help
+            Использует встроенный адресуемый светодиод WS2812 на ESP32-S3-SuperMini (GPIO48)
+            для индикации состояния по конвенции CC-Debugger.
+
+    config CC_STATUS_LED_GPIO
+        int "GPIO статусного WS2812 светодиода"
+        depends on CC_STATUS_LED_ENABLE
+        range 1 48
+        default 48
+        help
+            На плате ESP32-S3-SuperMini встроенный WS2812 подключён к GPIO48.
+
+    config CC_STATUS_LED_BRIGHTNESS
+        int "Яркость статусного светодиода (1..255)"
+        depends on CC_STATUS_LED_ENABLE
+        range 1 255
+        default 16
+        help
+            Ограничение максимальной яркости WS2812 для снижения потребления тока и нагрева.
+
+    config CC_VSENSE_GPIO
+        int "Опциональный пин ADC1 для VSENSE (-1 = отключён)"
+        range -1 10
+        default -1
+        help
+            Зарезервированный пин контроля напряжения цели (Target Voltage Sense).
+            При использовании выбирайте строго каналы ADC1 (GPIO1 или GPIO2), так как ADC2 не работает при Wi-Fi.
+
+    config CC_TGT_PWR_GPIO
+        int "Опциональный пин управления питанием цели (-1 = отключён)"
+        range -1 47
+        default -1
+        help
+            Зарезервированный GPIO для внешнего ключа питания цели (например, P-MOSFET SI2301).
+
+    config CC_WIFI_AP_SSID
+        string "SSID точки доступа (Fallback AP)"
+        default "ESP32-S3-CC-Tool"
+        help
+            Имя Wi-Fi сети, поднимаемой программатором при отсутствии или недоступности сохранённой STA-сети.
+
+    config CC_WIFI_AP_PASS
+        string "Пароль точки доступа (Fallback AP, пусто = открытая)"
+        default "12345678"
+        help
+            Пароль для WPA2-PSK точки доступа (минимум 8 символов или пустая строка для открытой сети).
+
+    config CC_MDNS_HOSTNAME
+        string "Имя хоста mDNS (.local)"
+        default "esp32-cc-tool"
+        help
+            Доступ к веб-интерфейсу по адресу http://<hostname>.local
+
+endmenu

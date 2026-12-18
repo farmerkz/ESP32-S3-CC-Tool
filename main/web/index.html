@@ -1,0 +1,509 @@
+<!--
+  ESP32-CC-Tool - Web-based debugger/programmer for CC253x/CC254x
+  Copyright (C) 2026 <your name or handle>
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ESP32-S3-CC-Tool</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    // Instant check of the saved theme (defaults to dark if not set)
+    if(localStorage.t==='l') document.documentElement.classList.add('L');
+  </script>
+  <style>
+    /* Color palette (variables) */
+    :root {
+      --bg: #121212; --card: #1e1e1e; --panel: #0a0a0a; --tabs: #252525;
+      --text: #e0e0e0; --text-muted: #888; --border: #333;
+      --accent: #29b6f6; --accent-hover: #039be5;
+      --success: #00c853; --danger: #ff1744; --warn: #ff9800;
+      --term-text: #00e676;
+    }
+    /* Light theme (overrides) */
+    :root.L {
+      --bg: #f4f6f9; --card: #ffffff; --panel: #eaedf1; --tabs: #e4e7eb;
+      --text: #1a1a1a; --text-muted: #666; --border: #d0d7de;
+      --accent: #0288d1; --accent-hover: #01579b;
+      --success: #2da44e; --danger: #cf222e; --warn: #9a6700;
+      --term-text: #1a7f37;
+    }
+
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; background: var(--bg); color: var(--text); margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+    
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #444; border-radius: 5px; border: 2px solid var(--bg); }
+
+    header { background: var(--card); padding: 10px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+    h1 { margin: 0; font-size: 1.2rem; color: var(--accent); letter-spacing: 1px; font-weight:bold; }
+    
+    .tabs { display: flex; flex-wrap: wrap; background: var(--tabs); border-bottom: 1px solid var(--border); }
+    .tab { padding: 12px 25px; cursor: pointer; color: var(--text-muted); font-weight: bold; border-right: 1px solid var(--border); transition: 0.2s; }
+    .tab:hover { background: var(--border); color: var(--text); }
+    .tab.active { background: var(--card); color: var(--accent); border-bottom: 3px solid var(--accent); }
+    .tab.disabled { pointer-events: none; opacity: 0.5; cursor: not-allowed; background: var(--bg); color: var(--text-muted); }
+
+    .content-area { flex: 1; overflow-y: auto; padding: 20px; padding-top: calc(15px + env(safe-area-inset-top)) !important; padding-top: calc(15px + constant(safe-area-inset-top)) !important; padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important; padding-bottom: calc(20px + constant(safe-area-inset-bottom)) !important; display: none; }
+    .content-area.active { display: block; }
+
+    .flasher-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: stretch; }
+    @media (min-width: 1400px) { .flasher-grid { grid-template-columns: repeat(4, 1fr); } }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); display: flex; flex-direction: column; }
+    .card.full-width { grid-column: 1 / -1; margin-top: 20px; width: 100%; box-sizing: border-box; }
+    
+    h2 { font-size: 0.85rem; margin: 0 0 15px 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); color: var(--text); text-transform: uppercase; letter-spacing: 0.5px; font-weight: bold; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    td, th { text-align: left; padding: 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-muted); width: 80px; }
+    
+    .pinout-box { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; margin-top: auto; padding: 0; overflow: hidden; }
+    .pin-row { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--border); font-family: monospace; font-size: 0.85rem; }
+    .pin-row.header { background: var(--tabs); color: var(--accent); font-weight: bold; border-bottom: 1px solid var(--border); }
+    
+    .hex-box { background: var(--panel); color: var(--term-text); font-family: 'Courier New', monospace; padding: 10px; border: 1px solid var(--border); border-radius: 4px; margin-top: 15px; font-size: 0.8rem; white-space: pre-wrap; display: none; line-height: 1.4; flex:1; }
+    .hex-addr { color: var(--text-muted); margin-right: 10px; }
+
+    .btn-group { display: flex; flex-direction: column; gap: 10px; }
+    button { background: var(--tabs); color: var(--text); border: 1px solid var(--accent); padding: 12px 15px; cursor: pointer; border-radius: 4px; font-family: inherit; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; transition: 0.2s; }
+    button:hover { background: var(--border); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: #fff; border: none; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
+    button.danger:hover { background: var(--danger); color: white; }
+    button.warn { border-color: var(--warn); color: var(--warn); background: transparent; }
+    button.warn:hover { background: var(--warn); color: white; }
+
+    .prog-cont { background:var(--panel); height:6px; border-radius:3px; overflow:hidden; margin-top: 15px; display: none; }
+    .prog-bar { width:0%; height:100%; background:var(--accent); transition: width 0.2s; }
+    #flashStatusText { text-align:center; font-size:0.8rem; color:var(--text-muted); margin-top:8px; display: none; }
+    #connStatus { font-size: 0.75rem; padding: 4px 8px; border-radius: 4px; font-weight: bold; text-transform: uppercase; color: #fff; background: #444; margin-right: 10px; }
+    
+    .log-view { font-family: 'Courier New', monospace; font-size: 0.8rem; color: var(--term-text); word-break: break-all; overflow-y: auto; background: var(--panel); padding: 10px; border: 1px solid var(--border); display: flex; flex-direction: column; }
+    #log { height: 150px; } 
+    #log_mirror { height: calc(100vh - 180px); } 
+
+    .debug-layout { display: flex; flex-direction: column; min-height: 100%; gap: 15px; }
+    .debug-toolbar { background: var(--card); border: 1px solid var(--border); padding: 10px; border-radius: 6px; display: flex; align-items: center; justify-content: space-between; gap: 15px; flex-wrap: wrap; }
+    
+    .status-badge { padding: 6px 12px; border-radius: 4px; font-size: 0.85rem; font-weight: bold; background: var(--panel); color: var(--text-muted); border: 1px solid var(--border); min-width: 80px; text-align: center; }
+    .status-badge.run { background: rgba(0, 200, 83, 0.15); color: var(--success); border-color: var(--success); }
+    .status-badge.halt { background: rgba(255, 23, 68, 0.15); color: var(--danger); border-color: var(--danger); }
+    
+    .debug-main { display: flex; flex-wrap: wrap; gap: 15px; min-height: 0; }
+    .debug-left { width: 240px; display: flex; flex-direction: column; gap: 15px; flex-shrink: 0; }
+    .debug-right { flex: 1; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; min-width: 300px; }
+    #debugger { overflow-y: auto !important; padding-bottom: 40px !important; }
+
+    .reg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); border: 1px solid var(--border); }
+    .reg-item { background: var(--card); padding: 6px 10px; font-family: monospace; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; }
+    .reg-name { color: var(--accent); font-weight: bold; }
+    .reg-val { color: var(--text); }
+
+    .hex-toolbar { padding: 8px 15px; background: var(--tabs); border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .hex-input { background: var(--panel); border: 1px solid var(--border); color: var(--text); font-family: monospace; padding: 4px 8px; font-size: 0.9rem; width: 70px; border-radius: 3px; }
+    .hex-btn { padding: 4px 12px; font-size: 0.8rem; min-width: auto; }
+    .hex-title { font-size: 0.9rem; font-weight: bold; color: var(--text); white-space: nowrap; }
+    .hex-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .hex-group { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .hex-label { font-size: 0.9rem; color: var(--text-muted); }
+    .hex-divider { width: 1px; height: 20px; background: var(--border); margin: 0 5px; }
+
+    .hex-view { flex: 1; overflow-y: auto; overflow-x: auto; background: var(--panel); color: var(--text); font-family: 'Consolas', 'Courier New', monospace; font-size: 0.9rem; padding: 15px; line-height: 1.4; }
+    .hv-row { display: flex; align-items: center; white-space: nowrap; padding: 2px 0; } 
+    .hv-row:hover { background: var(--tabs); }
+    .hv-marker { color: var(--text-muted); width: 3ch; display: inline-block; user-select: none; flex-shrink: 0; }
+    .hv-addr { color: var(--accent); width: 9ch; display: inline-block; flex-shrink: 0; user-select: none; } 
+    .hv-bytes { display: inline-block; flex-shrink: 0; }
+    .hv-bytes.mode-hex { color: #ce9178; width: 24ch; margin-right: 2ch; }
+    .hv-bytes.mode-asm { color: #aaa; width: 11ch; margin-right: 2ch; }
+    .hv-asm { color: #81d4fa; font-weight: bold; flex-shrink: 0; }
+    .hv-ascii { color: var(--success); flex-shrink: 0; }
+    
+    .asm-link { color: var(--accent); text-decoration: underline; cursor: pointer; font-weight: bold; }
+    .asm-link:hover { color: var(--text); background: #004d40; text-decoration: none; }
+    .hv-row.highlight-pc { background: #2e7d32 !important; color: #fff !important; }
+    .hv-row.highlight-pc .hv-marker { color: #fff !important; }
+    .hv-row.highlight-pc .hv-addr { color: #fff !important; }
+    .hv-row.highlight-pc .hv-bytes { color: #eee !important; }
+    .hv-row.highlight-pc .hv-asm { color: #fff !important; }
+    .hv-row.highlight-pc .asm-link { color: #ffe082 !important; }
+
+    .pin-config-box { border: 1px solid var(--border); border-radius: 4px; padding: 12px; margin-bottom: 10px; background: rgba(0, 0, 0, 0.1); }
+    .pin-grid { display: grid; grid-template-columns: 1fr 100px; row-gap: 10px; column-gap: 15px; align-items: center; margin-bottom: 12px; }
+    .pin-label { font-size: 13px; color: var(--text); font-weight: 500; }
+    .pin-input { width: 100%; padding: 6px 8px; background: var(--tabs); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.9rem; box-sizing: border-box; outline: none; transition: border-color 0.2s; }
+    .pin-input:focus { border-color: var(--accent); }
+    .pin-save-btn { width: 100%; padding: 8px; font-size: 0.9rem; border-radius: 4px; cursor: pointer; }
+
+    @media (max-width: 800px) {
+        .debug-layout { height: auto; } .debug-main { flex-direction: column; } .debug-left { width: 100%; } .debug-right { height: 400px; }
+        .hex-toolbar { flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 10px !important; box-sizing: border-box; } 
+        .hex-controls { width: 100%; display: flex; justify-content: flex-start; gap: 8px; box-sizing: border-box; } .hex-divider { display: none; } .hex-mode-btn { margin-left: auto; }
+        .hex-input { width: 55px !important; padding: 4px 6px !important; font-size: 0.85rem !important; } .hex-btn { padding: 4px 10px !important; font-size: 0.75rem !important; }
+        .hex-view { font-size: 0.75rem !important; padding: 10px 8px !important; } 
+        .hv-addr { width: 7.5ch !important; } .hv-bytes.mode-hex { width: 23ch !important; margin-right: 1.5ch !important; } .hv-bytes.mode-asm { width: 11ch !important; margin-right: 1.5ch !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>ESP32-S3-CC-TOOL <span style="font-size:0.8em; color:var(--text); opacity:0.5;">(CC253x/4x)</span></h1>
+    <div style="display:flex; align-items:center; gap: 10px;">
+        <span id="connStatus">Ready</span>
+        <button onclick="localStorage.t=document.documentElement.classList.toggle('L')?'l':'d'" style="padding:4px 8px; font-size:0.85rem; background:var(--tabs); border:1px solid var(--border);">🌓</button>
+        <select id="langSelect" onchange="changeLang(this.value)" style="background:var(--tabs); color:var(--text); border:1px solid var(--border); padding:4px; border-radius:3px;">
+            <option value="en" selected>EN</option>
+            <option value="de">DE</option>
+            <option value="es">ES</option>
+            <option value="fr">FR</option>
+            <option value="it">IT</option>
+            <option value="pl">PL</option>
+            <option value="cs">CS</option>
+            <option value="ja">JA</option>
+            <option value="uk">UA</option>
+            <option value="ru">RU</option>
+            <option value="zh">ZH</option>
+        </select>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('flasher')" data-i18n="tab_flasher">FLASHER</div>
+    <div class="tab" onclick="switchTab('debugger')" data-i18n="tab_debugger">DEBUGGER</div>
+    <div class="tab" onclick="switchTab('console')" data-i18n="tab_log">FULL LOG</div>
+    <div class="tab" onclick="switchTab('settings')" data-i18n="tab_settings">SETTINGS</div>
+  </div>
+
+  <div id="flasher" class="content-area active">
+    <div class="flasher-grid">
+        <div class="card">
+            <h2 data-i18n="sec_ctrl">Control</h2>
+            <div class="btn-group">
+                <div style="display: flex; gap: 8px; width: 100%;"> 
+                    <button class="primary" onclick="cmd('init')" data-i18n="btn_init" style="flex: 2; padding: 12px 5px; font-size: 0.8rem;">INIT</button>
+                    <button class="primary" onclick="getChipInfo()" data-i18n="btn_info" style="flex: 3; padding: 12px 5px; font-size: 0.8rem;">READ INFO</button>
+                </div>
+
+                <hr style="border:0; border-top:1px solid var(--border); width:100%; margin:5px 0;">
+
+                <button onclick="dumpFirmware()" id="btnDump" data-i18n="btn_dump">READ FLASH</button>
+                <div id="dumpProgCont" class="prog-cont"><div id="dumpProgBar" class="prog-bar"></div></div>
+                
+                <hr style="border:0; border-top:1px solid var(--border); width:100%; margin:5px 0;">
+                
+                <button class="danger" onclick="lockChip()" data-i18n="btn_lock">LOCK CHIP (PROTECT)</button>
+                <button class="warn" onclick="eraseChip()" data-i18n="btn_erase">ERASE CHIP (UNLOCK)</button>
+
+                <hr style="border:0; border-top:1px solid var(--border); width:100%; margin:5px 0;">
+
+                <h2 data-i18n="sec_fw" style="margin: 5px 0 10px 0; padding-bottom: 8px; border-bottom: 1px solid var(--border);">3. Firmware Update</h2>
+                
+                <input type="file" id="hiddenFileInput" accept=".hex,.bin" style="display:none" onchange="onFileSelected(this)">
+
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--text); cursor:pointer; margin:2px 0 6px 0;">
+                    <input type="checkbox" id="preserve-secondary-mac" checked>
+                    <span data-i18n="lbl_preserve_sec_mac">Preserve Secondary IEEE MAC</span>
+                </label>
+
+                <button id="btnFlash" class="primary" onclick="triggerUpload('FLASH')" data-i18n="btn_flash">FLASH</button>
+                <button id="btnVerify" onclick="triggerUpload('VERIFY')" data-i18n="btn_verify">VERIFY</button>
+                
+                <div id="flashProgCont" class="prog-cont"><div id="flashProgBar" class="prog-bar"></div></div>
+                <p id="flashStatusText" style="margin: 5px 0 0 0; text-align: center; font-size: 0.8rem; color: var(--text-muted);"></p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="sec_details">Chip Details</h2>
+            <div id="infoTableContainer" style="min-height:80px; display:flex; align-items:center; color:var(--text-muted);">
+                <span data-i18n="lbl_nodata">No data.</span>
+            </div>
+            <div id="hexPreview" class="hex-box"></div>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="sec_pinout">Pinout Reference</h2>
+            <select id="targetSelect" onchange="updatePinoutView()" style="width:100%; padding:8px; background:var(--tabs); color:var(--text); border:1px solid var(--border); border-radius:4px; margin-bottom:10px;">
+                <option value="std" data-i18n="opt_std">Standard CC-Debugger</option>
+                <option value="e18" data-i18n="opt_e18">E18-MS1</option>
+                <option value="jdy08" data-i18n="opt_jdy08">JDY-08</option>
+            </select>
+            <div style="margin-top: auto; display: flex; flex-direction: column;">
+                <div style="margin-top: auto; font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;" data-i18n="msg_pins_info">
+                    Can be changed in settings
+                </div>
+             <div id="pinoutContainer" class="pinout-box"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card full-width">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h2 style="margin:0; border:none;" data-i18n="sec_log">Log</h2>
+            <button onclick="clearLog('log')" style="padding:4px 8px; font-size:0.7rem;" data-i18n="btn_clear">Clear</button>
+        </div>
+        <div id="log" class="log-view">System ready.</div>
+    </div>
+  </div>
+
+  <div id="debugger" class="content-area" style="padding: 15px; padding-bottom: 40px; overflow-y: auto; box-sizing: border-box;">
+      <div class="debug-layout">
+            <div class="debug-toolbar">
+                <!-- Left group: status and control buttons (now responsive) -->
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <div id="cpuStateBadge" class="status-badge">UNKNOWN</div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;"> <!-- flex-wrap added -->
+                        <button class="danger" onclick="debugCmd('halt')" title="Halt CPU" style="padding:8px 16px; font-size:0.9rem;" data-i18n="btn_halt">&#10074;&#10074; HALT</button>
+                        <button class="primary" onclick="debugCmd('resume')" title="Resume CPU" style="padding:8px 16px; font-size:0.9rem;" data-i18n="btn_resume">&#9654; RUN</button>
+                        <button onclick="debugCmd('step')" title="Step Into" style="background:var(--tabs); border-color:var(--accent); color:var(--accent);" data-i18n="btn_step">&#8618; STEP</button>
+                        <button onclick="cmd('init'); setTimeout(refreshDebug, 500);" title="Reset Connection" style="padding:6px 10px; font-size:0.8rem; background:var(--tabs);">INIT</button>
+                        <button onclick="getChipInfo()" title="Check Connection ID" style="padding:6px 10px; font-size:0.8rem; background:var(--tabs);">INFO</button>
+                    </div>
+                </div>
+
+                <!-- Middle group: Breakpoint (won't break onto a new line when wrapping) -->
+                <div style="display:flex; align-items:center; gap:5px;">
+                    <span style="font-size:0.8rem; color:var(--text-muted);">BP:</span>
+                    <input type="text" id="bpAddr" placeholder="Addr" class="hex-input" style="width:50px; border-color:#ff4081;">
+                    <button onclick="setBp()" class="hex-btn" style="border-color:#ff4081; color:#ff4081; background:transparent;">SET</button>
+                    <button onclick="clearBp()" class="hex-btn" style="color:var(--text-muted); background:transparent;">CLR</button>
+                </div>
+
+                <!-- Right group: refresh button -->
+                <button onclick="refreshDebug()" data-i18n="btn_refresh">&#x21bb; Refresh</button>
+            </div>
+          <div class="debug-main">
+              <div class="debug-left">
+                  <div class="card" style="padding:0; overflow:hidden;">
+                      <h2 style="padding:10px 15px; margin:0; background:var(--tabs); border-bottom:1px solid var(--border);" data-i18n="sec_registers">Registers</h2>
+                      <div class="reg-grid">
+                          <div class="reg-item" style="background:var(--tabs); border-bottom:1px solid var(--border);">
+                              <span class="reg-name" style="color:#ff4081;">PC</span>
+                              <span class="reg-val" id="r_PC" style="font-weight:bold; color:#ff4081;">--</span>
+                          </div>
+                          <div class="reg-item" style="background:var(--tabs); border-bottom:1px solid var(--border);"></div>
+                          <div class="reg-item"><span class="reg-name">ACC</span><span class="reg-val" id="r_ACC">--</span></div>
+                          <div class="reg-item"><span class="reg-name">B</span><span class="reg-val" id="r_B">--</span></div>
+                          <div class="reg-item"><span class="reg-name">PSW</span><span class="reg-val" id="r_PSW">--</span></div>
+                          <div class="reg-item"><span class="reg-name">SP</span><span class="reg-val" id="r_SP">--</span></div>
+                          <div class="reg-item"><span class="reg-name">DPL</span><span class="reg-val" id="r_DPL">--</span></div>
+                          <div class="reg-item"><span class="reg-name">DPH</span><span class="reg-val" id="r_DPH">--</span></div>
+                          <div class="reg-item"><span class="reg-name" style="color:var(--text-muted)">R0</span><span class="reg-val" id="r_R0">--</span></div>
+                          <div class="reg-item"><span class="reg-name" style="color:var(--text-muted)">R1</span><span class="reg-val" id="r_R1">--</span></div>
+                          <div class="reg-item"><span class="reg-name" style="color:var(--text-muted)">R2</span><span class="reg-val" id="r_R2">--</span></div>
+                          <div class="reg-item"><span class="reg-name" style="color:var(--text-muted)">R3</span><span class="reg-val" id="r_R3">--</span></div>
+                          <div class="reg-item"><span class="reg-name" style="color:var(--text-muted)">R4</span><span class="reg-val" id="r_R4">--</span></div>
+                          <div class="reg-item"><span class="reg-name" style="color:var(--text-muted)">R5</span><span class="reg-val" id="r_R5">--</span></div>
+                          <div class="reg-item"><span class="reg-name" style="color:var(--text-muted)">R6</span><span class="reg-val" id="r_R6">--</span></div>
+                          <div class="reg-item"><span class="reg-name" style="color:var(--text-muted)">R7</span><span class="reg-val" id="r_R7">--</span></div>
+                      </div>
+                  </div>
+                  <div class="card" style="padding:0; overflow:hidden;">
+                      <h2 style="padding:10px 15px; margin:0; background:var(--tabs); border-bottom:1px solid var(--border);" data-i18n="sec_gpio">GPIO Ports</h2>
+                      <div class="reg-grid">
+                          <div class="reg-item"><span class="reg-name">P0</span><span class="reg-val" id="r_P0">--</span></div>
+                          <div class="reg-item"><span class="reg-name">P1</span><span class="reg-val" id="r_P1">--</span></div>
+                          <div class="reg-item"><span class="reg-name">P2</span><span class="reg-val" id="r_P2">--</span></div>
+                      </div>
+                  </div>
+              </div>
+
+                <div class="card" style="padding: 14px; box-sizing: border-box;">
+                    <h2 style="margin-top: 0; margin-bottom: 16px;" data-i18n="sec_regs">Register Access</h2>
+
+                    <div style="font-weight: bold; font-size: 0.85rem; color: var(--accent); margin-bottom: 6px; letter-spacing: 0.5px;">SFR</div>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <input type="text" id="sfrAddr" placeholder="Addr(hex)" value="0x9E"
+                            onkeydown="if(event.key==='Enter') regRead('sfr')"
+                            style="width: 10ch; padding: 6px 8px; background: var(--tabs); color: var(--text); border: 1px solid var(--border); border-radius: 4px; text-align: left; box-sizing: border-box;">
+
+                        <span style="color: #ffffff; font-weight: bold; padding: 0 0px;">:</span>
+
+                        <input type="text" id="sfrVal" placeholder="Val(hex)" 
+                            style="width: 9ch; padding: 6px 8px; background: var(--tabs); color: var(--text); border: 1px solid var(--border); border-radius: 4px; text-align: left; box-sizing: border-box;">
+                        
+                        <button onclick="regRead('sfr')" style="padding: 6px 10px; font-size: 0.85rem; width: auto;" data-i18n="btn_read">Read</button>
+                        <button onclick="regWrite('sfr')" class="danger" style="padding: 6px 8px; font-size: 0.85rem; width: auto;" data-i18n="btn_write">Write</button>
+                    </div>
+
+                    <div style="border-top: 1px solid var(--border); margin: 14px 0;"></div>
+
+                    <div style="font-weight: bold; font-size: 0.85rem; color: var(--accent); margin-bottom: 6px; letter-spacing: 0.5px;">XREG</div>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <input type="text" id="xregAddr" placeholder="Addr(hex)" value="0x624A"
+                            onkeydown="if(event.key==='Enter') regRead('xreg')"
+                            style="width: 10ch; padding: 6px 8px; background: var(--tabs); color: var(--text); border: 1px solid var(--border); border-radius: 4px; text-align: left; box-sizing: border-box;">
+
+                        <span style="color: #ffffff; font-weight: bold; padding: 0 0px;">:</span>
+                        
+                        <input type="text" id="xregVal" placeholder="Val(hex)" 
+                            style="width: 9ch; padding: 6px 8px; background: var(--tabs); color: var(--text); border: 1px solid var(--border); border-radius: 4px; text-align: left; box-sizing: border-box;">
+                        
+                        <button onclick="regRead('xreg')" style="padding: 6px 10px; font-size: 0.85rem; width: auto;" data-i18n="btn_read">Read</button>
+                        <button onclick="regWrite('xreg')" class="danger" style="padding: 6px 8px; font-size: 0.85rem; width: auto;" data-i18n="btn_write">Write</button>
+                    </div>
+                </div>
+
+                <div class="debug-right">
+                    <div class="hex-toolbar">
+                        <span class="hex-title" data-i18n="sec_xdata">XDATA MEMORY</span>
+                        
+                        <div class="hex-controls">
+                            <div class="hex-group">
+                                <span class="hex-label">Addr: 0x</span>
+                                <input type="text" id="memAddr" value="F000" class="hex-input" onkeydown="if(event.key==='Enter') loadMem()">
+                            </div>
+                            
+                            <div class="hex-group">
+                                <span class="hex-label" data-i18n="lbl_len">Len:</span>
+                                <input type="text" id="memLen" value="256" class="hex-input" style="width:50px;" onkeydown="if(event.key==='Enter') loadMem()">
+                            </div>
+                            
+                            <button onclick="loadMem()" class="primary hex-btn" data-i18n="btn_go">GO</button>
+                            
+                            <div class="hex-divider"></div>
+                            
+                            <button onclick="toggleViewMode()" class="hex-btn hex-mode-btn" style="background:var(--tabs);" title="Switch Hex/Asm View">HEX / ASM</button>
+                        </div>
+                    </div>
+                    
+                    <div id="hexView" class="hex-view">
+                        <div style="color:var(--text-muted); text-align:center; padding-top:50px;" data-i18n="msg_wait_debug">Waiting for debug data...</div>
+                    </div>
+                </div>
+          </div>
+      </div>
+  </div>
+
+  <div id="console" class="content-area">
+      <div class="card full-width" style="height:100%;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <h2 style="margin:0; border:none;" data-i18n="sec_log">Log (Full View)</h2>
+              <div>
+                  <button onclick="downloadLog()" style="padding:4px 8px; font-size:0.7rem; background:var(--tabs); margin-right:5px;" data-i18n="dwnld_log">&#11015; Download Log</button>
+                  <button onclick="clearLog()" style="padding:4px 8px; font-size:0.7rem;" data-i18n="btn_clear_all">Clear All</button>
+              </div>
+          </div>
+          <div id="log_mirror" class="log-view">System ready.</div>
+      </div>
+  </div>
+
+  <!-- New content area for settings -->
+    <div id="settings" class="content-area">
+        <div class="flasher-grid">
+            
+            <!-- WiFi Settings card -->
+            <div class="card">
+                <h2 data-i18n="sec_wifi_settings">WiFi Settings</h2> 
+                <div id="wifiModeInfo" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;"></div>
+                <div style="margin-bottom:12px;">
+                    <label for="wifiDefaultSsid" data-i18n="lbl_default_wifi_ssid" style="display:block; font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">Default WiFi SSID (read-only)</label>
+                    <input type="text" id="wifiDefaultSsid" readonly disabled value="—" style="width:100%; box-sizing:border-box; background:var(--tabs); border:1px solid var(--border); color:var(--text-muted); padding:8px 10px; border-radius:4px; font-family:inherit; font-size:0.85rem; cursor:not-allowed;">
+                </div>
+                <div class="btn-group">
+                    <input type="text" id="wifiSsid" placeholder="SSID" style="background:var(--panel); border:1px solid var(--border); color:var(--text); padding:10px; border-radius:4px; font-family:inherit; font-size:0.85rem;">
+                    <input type="password" id="wifiPass" placeholder="Password" style="background:var(--panel); border:1px solid var(--border); color:var(--text); padding:10px; border-radius:4px; font-family:inherit; font-size:0.85rem;">
+                    <button class="primary" onclick="saveWifi()" data-i18n="btn_save_wifi">SAVE &amp; REBOOT</button>
+                </div>
+            </div>
+            
+            <!-- GPIO Pin Settings card (also a full .card now) -->
+            <div class="card">
+                <h2 data-i18n="sec_pins_settings">GPIO Pin Settings</h2> 
+                <div id="pinsStatusInfo" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;" data-i18n="msg_pins_set">
+                    ESP32-S3 SuperMini safe pins: 1-2, 4-13 (avoid 0, 3, 19-20, 26-32, 43-46, 48).
+                </div>
+                <div id="RestartingInfo" style="display:none; font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;" data-i18n="msg_restarting">
+                    Restarting the board... Please wait
+                </div>
+
+                <!-- Grid of rows: label on the left, input on the right -->
+                <div class="pin-grid">
+
+                    <!-- DATA row -->
+                    <label class="pin-label" >DATA (GPIO)</label>
+                    <input type="number" id="pinData" min="1" max="47" list="gpio-options" class="pin-input">
+
+                    <!-- CLK row -->
+                    <label class="pin-label" >CLK (GPIO)</label>
+                    <input type="number" id="pinClk" min="1" max="47" list="gpio-options" class="pin-input">
+
+                    <!-- RESET row -->
+                    <label class="pin-label" >RESET (GPIO)</label>
+                    <input type="number" id="pinRst" min="1" max="47" list="gpio-options" class="pin-input">
+                </div>
+                
+                <!-- Безопасные краевые (кастеллированные) GPIO платы ESP32-S3-SuperMini -->
+                <datalist id="gpio-options">
+                    <option value="1"></option>
+                    <option value="2"></option>
+                    <option value="4"></option>
+                    <option value="5"></option>
+                    <option value="6"></option>
+                    <option value="7"></option>
+                    <option value="8"></option>
+                    <option value="9"></option>
+                    <option value="10"></option>
+                    <option value="11"></option>
+                    <option value="12"></option>
+                    <option value="13"></option>
+                </datalist>
+
+                <!-- Save button -->
+                <button class="primary pin-save-btn" onclick="savePins()" data-i18n="btn_save_pins">Save &amp; Restart</button>
+            </div>
+
+            <!-- Web Basic Auth Settings card -->
+            <div class="card">
+                <h2 data-i18n="sec_auth_settings">Web Auth Settings</h2>
+                <div id="authStatusInfo" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;" data-i18n="msg_auth_info">
+                    HTTP Basic Auth credentials (stored in NVS).
+                </div>
+                <div class="btn-group">
+                    <input type="text" id="authUser" maxlength="32" autocomplete="username" placeholder="Username" style="background:var(--panel); border:1px solid var(--border); color:var(--text); padding:10px; border-radius:4px; font-family:inherit; font-size:0.85rem;">
+                    <input type="password" id="authPass" maxlength="64" autocomplete="new-password" placeholder="New Password" style="background:var(--panel); border:1px solid var(--border); color:var(--text); padding:10px; border-radius:4px; font-family:inherit; font-size:0.85rem;">
+                    <input type="password" id="authPassConfirm" maxlength="64" autocomplete="new-password" placeholder="Confirm Password" style="background:var(--panel); border:1px solid var(--border); color:var(--text); padding:10px; border-radius:4px; font-family:inherit; font-size:0.85rem;">
+                    <button class="primary" onclick="saveAuth()" data-i18n="btn_save_auth">SAVE CREDENTIALS</button>
+                </div>
+            </div>
+
+            <!-- Board Firmware OTA card -->
+            <div class="card">
+                <h2 data-i18n="sec_ota_settings">Board Firmware (OTA)</h2>
+                <div id="otaVersionInfo" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Version: — | Slot: —</div>
+                <input type="file" id="otaFileInput" accept=".bin" style="display:none" onchange="onOtaFileSelected(this)">
+                <div class="btn-group">
+                    <button id="btnOtaUpload" class="warn" onclick="triggerOtaUpload()" data-i18n="btn_ota_upload">UPDATE FIRMWARE (.BIN)</button>
+                </div>
+                <div id="otaProgCont" class="prog-cont"><div id="otaProgBar" class="prog-bar"></div></div>
+                <p id="otaStatusText" style="margin: 8px 0 0 0; text-align: center; font-size: 0.8rem; color: var(--text-muted); display:none;"></p>
+            </div>
+
+            <!-- Add any future settings cards right below here -->
+            
+        </div>
+    </div>
+
+  <script src="/ihex_parser.js"></script>
+  <script src="/script.js"></script>
+</body>
+</html>

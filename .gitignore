@@ -1,0 +1,20 @@
+# ESP-IDF build artifacts
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+
+# Editor / OS
+.vscode/
+.cache/
+.DS_Store
+*.swp
+*~
+
+# Local secrets / build-time environment
+.env
+
+# Python bytecode
+__pycache__/
+*.py[cod]

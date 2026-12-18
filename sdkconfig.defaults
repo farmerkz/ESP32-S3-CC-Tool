@@ -1,0 +1,37 @@
+# Настройки по умолчанию для ESP32-S3-SuperMini (ESP32-S3FH4R2: 4 МБ QSPI Flash + 2 МБ QSPI PSRAM)
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# 4 МБ Quad-SPI Flash (80 МГц)
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# 2 МБ Quad-SPI PSRAM (строго QUAD! Режим OPI/Octal на ESP32-S3FH4R2 вызывает boot-loop)
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_QUAD=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+# Небольшие буферы и стеки остаются во внутренней DRAM (уменьшает влияние кэша и CACHE-126)
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+
+# Консоль строго через встроенный USB_SERIAL_JTAG (GPIO19/20, обход errata USBOTG-4289)
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# Таблица разделов под 4 МБ Flash
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Автоматический откат OTA при сбое новой прошивки до подтверждения в app_main()
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# Частота системного тика FreeRTOS 1000 Гц и распределение ядер:
+# Core 0 — Wi-Fi / lwIP / HTTPD, Core 1 — задачи шины CC Debug
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+
+# Параметры HTTP-сервера для веб-интерфейса
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+CONFIG_HTTPD_MAX_URI_LEN=512
