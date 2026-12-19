@@ -87,5 +87,5 @@ idf.py -p /dev/cu.usbmodem* flash monitor
 - [Схема подключения, питание и статусный LED](docs/wiring.md)
 - [Сборка, настройка `menuconfig` и прошивка](docs/build_and_flash.md)
 - [Справочник HTTP API и отладчика](docs/api.md)
-- [Встроенный MCP-сервер (Streamable HTTP, 18 инструментов)](docs/mcp_server.md)
+- [Встроенный MCP-сервер (Streamable HTTP, 18 инструментов)](docs/mcp_server.md) — включая [подключение клиентов Antigravity 2, Claude Desktop и Claude Code](docs/mcp_server.md#2-подключение-mcp-клиентов)
 - [Архитектурные заметки порта и верификация по даташитам](docs/porting_notes.md)
