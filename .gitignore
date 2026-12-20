@@ -14,6 +14,12 @@ dependencies.lock
 
 # Local secrets / build-time environment
 .env
+.env.*
+!.env.example
+
+# Firmware binaries & dumps
+*.bin
+*.hex
 
 # Python bytecode
 __pycache__/

@@ -1,6 +1,6 @@
 /*
  * ESP32-S3-CC-Tool — Валидация безопасных пинов платы ESP32-S3-SuperMini
- * Copyright (C) 2026
+ * Copyright (C) 2026 farmerkz
  *
  * Лицензия: GNU GPL v3.0
  */

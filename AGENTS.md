@@ -53,6 +53,7 @@
 ## 6. Privacy & Public Repository Hygiene
 - **Strictly NO personal data in tracked files or Git metadata:** Never commit OS usernames, host-specific paths (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`), personal email addresses, private local storage/Obsidian paths, real Wi-Fi SSIDs/passwords, real device MAC/IP addresses, or auth tokens.
 - Keep all host-specific paths and secrets exclusively in `.env` (gitignored) or external global agent configuration; use portable `~` / `$HOME` and synthetic placeholders in tracked files (e.g., `.env.example`, `README.md`, `docs/`).
+- **Allowed anonymized tool references:** Portable, non-host-specific references to local agent tooling and workflows (such as `Obsidian Datasheets/`, `notebooklm`, and `~/.gemini/config/skills/datasheet-librarian/SKILL.md`) are explicitly permitted in `AGENTS.md` and `.agents/**`, provided they never contain OS usernames, absolute host paths, or personal data.
 - Keep repository-local Git `user.email` set to a GitHub noreply address (`farmerkz@users.noreply.github.com`) and audit the index before committing.
 
 

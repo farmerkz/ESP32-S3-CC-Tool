@@ -1,6 +1,6 @@
 /*
  * ESP32-S3-CC-Tool — Встроенный MCP-сервер (Streamable HTTP, JSON-RPC 2.0)
- * Copyright (C) 2026
+ * Copyright (C) 2026 farmerkz
  *
  * Лицензия: GNU GPL v3.0
  */

@@ -2,7 +2,7 @@
  * ESP32-S3-CC-Tool — Реализация статусного RGB-светодиода WS2812 (GPIO48)
  * Использует espressif/led_strip (RMT v2) с синхронным тактированием от APB
  * (учёт errata ESP32-S3 RMT-176 и RMT-897).
- * Copyright (C) 2026
+ * Copyright (C) 2026 farmerkz
  *
  * Лицензия: GNU GPL v3.0
  */
