@@ -32,6 +32,6 @@ CONFIG_FREERTOS_HZ=1000
 CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y
 CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
 
-# Параметры HTTP-сервера для веб-интерфейса
-CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+# Параметры HTTP-сервера для веб-интерфейса (запас под длинные заголовки и cookies браузеров)
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=8192
 CONFIG_HTTPD_MAX_URI_LEN=512
