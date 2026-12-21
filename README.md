@@ -1,6 +1,6 @@
 # ESP32-S3-CC-Tool
 
-Порт веб-программатора и отладчика [AlexClever/ESP32-CC-Tool](https://github.com/AlexClever/ESP32-CC-Tool) с `ESP32-C3` (PlatformIO) на плату **ESP32-S3-SuperMini** (`ESP32-S3FH4R2`) на **чистом ESP-IDF v6.0.2** (без PlatformIO и без Arduino-фреймворка).
+Порт веб-программатора и отладчика [AlexClever/ESP32-CC-Tool](https://github.com/AlexClever/ESP32-CC-Tool) с `ESP32-C3` (PlatformIO) на плату **ESP32-S3-SuperMini** (`ESP32-S3FH4R2`) на **чистом ESP-IDF v6.1.1** (без PlatformIO и без Arduino-фреймворка).
 
 Предназначен для прошивки, чтения дампа, верификации, блокировки (`DBGLOCK`) и внутрисхемной отладки микроконтроллеров Texas Instruments **CC2530**, **CC2531** (а также совместимых `CC2533`, `CC2540`, `CC2541`) по двухпроводному интерфейсу **CC Debug** через веб-интерфейс.
 
@@ -8,7 +8,7 @@
 
 ## Основные отличия от оригинала (`ESP32-C3`)
 
-- **Платформа и сборка:** переведён на чистый `idf.py` / CMake (`ESP-IDF v6.0.2`), целевой чип `esp32s3` (`ESP32-S3FH4R2`: 2× Xtensa LX7 240 МГц, **4 МБ QSPI Flash**, **2 МБ QSPI PSRAM** в режиме `QUAD`).
+- **Платформа и сборка:** переведён на чистый `idf.py` / CMake (`ESP-IDF v6.1.1`), целевой чип `esp32s3` (`ESP32-S3FH4R2`: 2× Xtensa LX7 240 МГц, **4 МБ QSPI Flash**, **2 МБ QSPI PSRAM** в режиме `QUAD`).
 - **Разделение по ядрам:** сетевой стек (Wi-Fi, lwIP, `esp_http_server`) привязан к **Core 0**, а задачи шины CC Debug (`Dump`, `Flash`, `Verify`) выполняются на **Core 1** и защищены общим мьютексом `cc_bus_mutex`.
 - **Безопасная распиновка:** дефолтные пины перенесены с C3 (`7/5/4`) на чистые краевые пины ESP32-S3-SuperMini в банке `GPIO0–31` (`GPIO4/5/6`), с жёсткой валидацией в [`main/board_pins.h`](main/board_pins.h) (исключены strapping-пины `GPIO0`, `GPIO3`, `GPIO45`, `GPIO46`, USB `GPIO19/20`, внутренняя память `GPIO26–32`, UART0 `GPIO43/44` и LED `GPIO48`).
 - **Консоль и загрузка:** используется встроенный `USB_SERIAL_JTAG` (`GPIO19`/`GPIO20`, обход errata `USBOTG-4289`).
@@ -35,7 +35,7 @@ DEFAULT_WEB_PASS=MyWebSecretPass
 Сборка и прошивка:
 
 ```bash
-source ~/.espressif/v6.0.2/esp-idf/export.sh
+source ~/.espressif/tools/activate_idf_v6.1.1.sh   # при установке через EIM (или ~/.espressif/v6.1.1/esp-idf/export.sh)
 idf.py set-target esp32s3
 idf.py menuconfig   # при необходимости: ESP32-S3 CC-Tool Configuration
 idf.py build

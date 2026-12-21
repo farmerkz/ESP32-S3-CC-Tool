@@ -100,7 +100,7 @@ T_START="$(now_ms)"
 if [[ ${DO_CLEAN} -eq 1 ]]; then
     : > "${TMP_LOG}"
     activate_esp_idf "${TMP_LOG}"
-    if [[ -d "${PROJECT_ROOT}/build" ]]; then
+    if [[ -f "${PROJECT_ROOT}/build/CMakeCache.txt" ]]; then
         if ! run_idf_step "${TMP_LOG}" fullclean; then
             T_END="$(now_ms)"
             ELAPSED="$(format_elapsed_s "${T_START}" "${T_END}")"
@@ -108,12 +108,14 @@ if [[ ${DO_CLEAN} -eq 1 ]]; then
             exit 1
         fi
     fi
-    ensure_logs_dir
-    mv "${TMP_LOG}" "${BUILD_LOG}"
+    # Если после fullclean внутри build/ осталась только папка logs/, set-target откажется её чистить
+    rm -rf "${PROJECT_ROOT}/build"
+    ACTIVE_LOG="${TMP_LOG}"
 else
     ensure_logs_dir
     : > "${BUILD_LOG}"
     activate_esp_idf "${BUILD_LOG}"
+    ACTIVE_LOG="${BUILD_LOG}"
 fi
 
 # Автоматическая настройка цели esp32s3 при отсутствии sdkconfig или неверной цели
@@ -125,25 +127,34 @@ elif ! grep -q '^CONFIG_IDF_TARGET="esp32s3"' "${PROJECT_ROOT}/sdkconfig"; then
 fi
 
 if [[ ${NEED_SET_TARGET} -eq 1 ]]; then
-    if ! run_idf_step "${BUILD_LOG}" set-target esp32s3; then
+    if ! run_idf_step "${ACTIVE_LOG}" set-target esp32s3; then
         rc=$?
         T_END="$(now_ms)"
+        ensure_logs_dir
+        if [[ "${ACTIVE_LOG}" == "${TMP_LOG}" ]]; then
+            mv "${TMP_LOG}" "${BUILD_LOG}"
+        fi
         print_build_errors "${BUILD_LOG}" "${rc}" "$(format_elapsed_s "${T_START}" "${T_END}")"
         exit 1
     fi
+    if [[ "${ACTIVE_LOG}" == "${TMP_LOG}" ]]; then
+        ensure_logs_dir
+        mv "${TMP_LOG}" "${BUILD_LOG}"
+        ACTIVE_LOG="${BUILD_LOG}"
+    fi
 elif [[ ${DO_RECONFIGURE} -eq 1 ]]; then
-    if ! run_idf_step "${BUILD_LOG}" reconfigure; then
+    if ! run_idf_step "${ACTIVE_LOG}" reconfigure; then
         rc=$?
         T_END="$(now_ms)"
-        print_build_errors "${BUILD_LOG}" "${rc}" "$(format_elapsed_s "${T_START}" "${T_END}")"
+        print_build_errors "${ACTIVE_LOG}" "${rc}" "$(format_elapsed_s "${T_START}" "${T_END}")"
         exit 1
     fi
 fi
 
-if ! run_idf_step "${BUILD_LOG}" build; then
+if ! run_idf_step "${ACTIVE_LOG}" build; then
     rc=$?
     T_END="$(now_ms)"
-    print_build_errors "${BUILD_LOG}" "${rc}" "$(format_elapsed_s "${T_START}" "${T_END}")"
+    print_build_errors "${ACTIVE_LOG}" "${rc}" "$(format_elapsed_s "${T_START}" "${T_END}")"
     exit 1
 fi
 

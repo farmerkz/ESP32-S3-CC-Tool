@@ -137,7 +137,7 @@ expand_user_path() {
     fi
 }
 
-# Поиск скрипта export.sh для активации ESP-IDF
+# Поиск скрипта активации окружения ESP-IDF (EIM activate_idf_*.sh или классический export.sh)
 resolve_idf_export() {
     # 1. Явная переменная окружения или ключ в .env
     if [[ -n "${IDF_EXPORT_SH:-}" ]]; then
@@ -158,30 +158,102 @@ resolve_idf_export() {
         fi
     fi
 
-    # 2. Текущий IDF_PATH
-    if [[ -n "${IDF_PATH:-}" && -f "${IDF_PATH}/export.sh" ]]; then
-        printf '%s\n' "${IDF_PATH}/export.sh"
-        return 0
+    local eim_json="${HOME}/.espressif/tools/eim_idf.json"
+
+    # 2. Текущий IDF_PATH (сначала ищем activationScript в EIM, затем классический export.sh)
+    if [[ -n "${IDF_PATH:-}" ]]; then
+        if [[ -f "${eim_json}" ]]; then
+            local matched_eim=""
+            matched_eim="$(python3 - "${eim_json}" "${IDF_PATH}" <<'PY'
+import json, os, sys
+json_path, target_path = sys.argv[1], os.path.realpath(sys.argv[2])
+try:
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    for item in data.get("idfInstalled") or []:
+        p = item.get("path") or ""
+        act = item.get("activationScript") or ""
+        if p and act and os.path.realpath(p) == target_path and os.path.isfile(act):
+            print(act)
+            break
+except Exception:
+    pass
+PY
+)"
+            if [[ -n "${matched_eim}" ]]; then
+                printf '%s\n' "${matched_eim}"
+                return 0
+            fi
+        fi
+        if [[ -f "${IDF_PATH}/export.sh" ]]; then
+            printf '%s\n' "${IDF_PATH}/export.sh"
+            return 0
+        fi
     fi
 
-    # 3. Известный путь v6.0.2
-    local candidate="${HOME}/.espressif/v6.0.2/esp-idf/export.sh"
-    if [[ -f "${candidate}" ]]; then
-        printf '%s\n' "${candidate}"
-        return 0
+    # 3. Выбранная установка в EIM (~/.espressif/tools/eim_idf.json)
+    if [[ -f "${eim_json}" ]]; then
+        local selected_eim=""
+        selected_eim="$(python3 - "${eim_json}" <<'PY'
+import json, os, sys
+try:
+    with open(sys.argv[1], "r", encoding="utf-8") as f:
+        data = json.load(f)
+    installed = data.get("idfInstalled") or []
+    sel_id = data.get("idfSelectedId")
+    chosen = None
+    for item in installed:
+        if sel_id and item.get("id") == sel_id and item.get("status", "finished") == "finished":
+            chosen = item
+            break
+    if chosen is None:
+        finished = [item for item in installed if item.get("status") == "finished"]
+        if finished:
+            chosen = finished[-1]
+    if chosen:
+        act = chosen.get("activationScript") or ""
+        if act and os.path.isfile(act):
+            print(act)
+except Exception:
+    pass
+PY
+)"
+        if [[ -n "${selected_eim}" ]]; then
+            printf '%s\n' "${selected_eim}"
+            return 0
+        fi
     fi
 
-    # 4. Последняя найденная версия в ${HOME}/.espressif/*/esp-idf/export.sh
+    # 4. Последний EIM-скрипт ~/.espressif/tools/activate_idf_*.sh (сортировка по версиям)
     local latest=""
     local match
-    for match in "${HOME}"/.espressif/*/esp-idf/export.sh; do
+    local eim_candidates=()
+    for match in "${HOME}"/.espressif/tools/activate_idf_*.sh; do
         if [[ -f "${match}" ]]; then
-            latest="${match}"
+            eim_candidates+=("${match}")
         fi
     done
-    if [[ -n "${latest}" ]]; then
-        printf '%s\n' "${latest}"
-        return 0
+    if [[ ${#eim_candidates[@]} -gt 0 ]]; then
+        latest="$(printf '%s\n' "${eim_candidates[@]}" | sort -V | tail -n 1)"
+        if [[ -f "${latest}" ]]; then
+            printf '%s\n' "${latest}"
+            return 0
+        fi
+    fi
+
+    # 5. Последняя найденная версия в ${HOME}/.espressif/*/esp-idf/export.sh (сортировка по версиям)
+    local candidates=()
+    for match in "${HOME}"/.espressif/*/esp-idf/export.sh; do
+        if [[ -f "${match}" ]]; then
+            candidates+=("${match}")
+        fi
+    done
+    if [[ ${#candidates[@]} -gt 0 ]]; then
+        latest="$(printf '%s\n' "${candidates[@]}" | sort -V | tail -n 1)"
+        if [[ -f "${latest}" ]]; then
+            printf '%s\n' "${latest}"
+            return 0
+        fi
     fi
 
     return 1
@@ -223,7 +295,8 @@ activate_esp_idf() {
     fi
 
     if ! command -v idf.py >/dev/null 2>&1; then
-        log_fail "idf.py недоступен после выполнения ${export_sh}."
+        log_fail "idf.py недоступен после выполнения ${export_sh}. Хвост лога:"
+        tail -n 15 "${log_file}" >&2 || true
         return 1
     fi
     return 0

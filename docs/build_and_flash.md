@@ -1,22 +1,24 @@
 # Сборка, настройка и прошивка (чистый ESP-IDF)
 
-Проект рассчитан на нативный инструментарий **ESP-IDF v6.0.2** (`idf.py` / CMake) без использования PlatformIO или Arduino.
+Проект рассчитан на нативный инструментарий **ESP-IDF v6.1.1** (`idf.py` / CMake) без использования PlatformIO или Arduino.
 
 ---
 
 ## 1. Подготовка окружения
 
-Активируйте окружение ESP-IDF в терминале:
+Активируйте окружение ESP-IDF в терминале (при установке через **EIM** используется скрипт `activate_idf_*.sh`):
 
 ```bash
-source ~/.espressif/v6.0.2/esp-idf/export.sh
+source ~/.espressif/tools/activate_idf_v6.1.1.sh
 ```
+
+> При ручной установке без EIM используйте классический скрипт: `source ~/.espressif/v6.1.1/esp-idf/export.sh`.
 
 Проверьте версию:
 
 ```bash
 idf.py --version
-# Ожидается: ESP-IDF v6.0.2
+# Ожидается: ESP-IDF v6.1.1
 ```
 
 ---
